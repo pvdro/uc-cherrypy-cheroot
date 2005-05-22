@@ -27,7 +27,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 """
 
 import basefilter
-from cherrypy import cpg, _cphttptools
 
 class VirtualHostFilter(basefilter.BaseInputFilter):
     """
@@ -36,22 +35,27 @@ class VirtualHostFilter(basefilter.BaseInputFilter):
     See CherryPy recipes for the documentation.
     """
 
-    def __init__(self, siteMap, useXForwardedHost = True):
-        self.siteMap = siteMap
-        self.useXForwardedHost = useXForwardedHost
+    #def __init__(self, siteMap, useXForwardedHost = True):
+    #    self.siteMap = siteMap
+    #    self.useXForwardedHost = useXForwardedHost
+    def setConfig(self):
+        # We have to dynamically import cpg because Python can't handle
+        #   circular module imports :-(
+        global cpg, _cphttptools
+        from cherrypy import cpg, _cphttptools
+        cpg.threadData.virtualFilterOn = cpg.config.get('virtualHostFilter', False, cast='bool')
+        cpg.threadData.virtualFilterPrefix = cpg.config.get('virtualHostFilter.prefix', '/')
 
     def afterRequestHeader(self):
+        if not cpg.threadData.virtualFilterOn:
+            return
         domain = cpg.request.base.split('//')[1]
-        if self.useXForwardedHost:
-            domain = cpg.request.headerMap.get( "X-Forwarded-Host", domain)
-        prefix = self.siteMap.get(domain)
-        if prefix:
-            # Re-use "mapPathToObject" function to find the actual
-            #   objectPath
-            candidate, objectPathList, virtualPathList = \
-                    _cphttptools.mapPathToObject(
-                        prefix + cpg.request.path
-                    )
-            cpg.request.objectPath = '/' + '/'.join(objectPathList[1:])
-            raise basefilter.InternalRedirect
+        # Re-use "mapPathToObject" function to find the actual
+        #   objectPath
+        candidate, objectPathList, virtualPathList = \
+                _cphttptools.mapPathToObject(
+                    cpg.threadData.virtualFilterPrefix + cpg.request.path
+                )
+        cpg.request.objectPath = '/' + '/'.join(objectPathList[1:])
+        #raise basefilter.InternalRedirect
         
