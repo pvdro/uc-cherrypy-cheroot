@@ -7,5 +7,6 @@ Reference Manual
 
    *
    lib/index
+   process/index
 
 
